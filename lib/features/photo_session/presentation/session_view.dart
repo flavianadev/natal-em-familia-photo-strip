@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/photo.dart';
 import 'camera_dialog.dart';
 import 'session_view_model.dart';
+import 'session_header.dart';
+import 'strip_style_picker.dart';
 
 class SessionView extends StatelessWidget {
   const SessionView({super.key, required this.model});
@@ -64,7 +66,8 @@ class SessionView extends StatelessWidget {
     listenable: model,
     builder: (context, _) => Scaffold(
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 920),
             child: SingleChildScrollView(
@@ -72,19 +75,22 @@ class SessionView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'NATAL EM FAMÍLIA · PHOTO STRIP',
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Sua faixa de fotos',
-                    style: Theme.of(context).textTheme.headlineLarge,
+                  const SessionHeader(),
+                  const SizedBox(height: 24),
+                  SessionSectionHeading(
+                    number: model.strip == null ? '01' : '03',
+                    title: model.strip == null
+                        ? 'Suas fotos'
+                        : 'Sua faixa pronta',
+                    icon: model.strip == null
+                        ? Icons.photo_camera
+                        : Icons.auto_awesome,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Tire três fotos seguidas ou escolha três imagens da galeria.',
-                  ),
+                  if (model.strip == null)
+                    const Text(
+                      'Tire três fotos seguidas ou escolha três imagens da galeria.',
+                    ),
                   const SizedBox(height: 24),
                   if (model.busy) const LinearProgressIndicator(),
                   if (model.error case final error?)
@@ -100,7 +106,10 @@ class SessionView extends StatelessWidget {
                   if (model.strip case final strip?) ...[
                     Center(
                       child: Container(
-                        color: const Color(0xffe5dfd6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xffdcece1),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
                         padding: const EdgeInsets.all(20),
                         child: Image.memory(
                           strip,
@@ -164,6 +173,19 @@ class SessionView extends StatelessWidget {
                           ),
                       ],
                     ),
+                    if (model.photos.every((photo) => photo != null)) ...[
+                      const SizedBox(height: 24),
+                      const SessionSectionHeading(
+                        number: '02',
+                        title: 'Estilo de Natal',
+                        icon: Icons.palette,
+                      ),
+                      const SizedBox(height: 12),
+                      StripStylePicker(
+                        selected: model.style,
+                        onSelected: model.busy ? null : model.selectStyle,
+                      ),
+                    ],
                     const SizedBox(height: 20),
                     FilledButton.icon(
                       onPressed: model.canCompose ? model.compose : null,
@@ -199,15 +221,31 @@ class PhotoPreview extends StatelessWidget {
     children: [
       AspectRatio(
         aspectRatio: 1,
-        child: ColoredBox(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: const [
+              Color(0xffdcece1),
+              Color(0xfff4dfd5),
+              Color(0xfff2e4c8),
+            ][index],
+            borderRadius: BorderRadius.circular(14),
+          ),
           child: photo == null
-              ? const Center(child: Icon(Icons.add_a_photo_outlined))
-              : Image.memory(
-                  photo!.bytes,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) =>
-                      const Center(child: Text('Imagem indisponível')),
+              ? Center(
+                  child: Icon(
+                    Icons.add_a_photo_outlined,
+                    color: const Color(0xff35644f),
+                    size: 28,
+                  ),
+                )
+              : ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.memory(
+                    photo!.bytes,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        const Center(child: Text('Imagem indisponível')),
+                  ),
                 ),
         ),
       ),
