@@ -9,14 +9,14 @@ class ImagePickerService implements PhotoSourceService {
   final ImagePicker _picker;
 
   @override
-  Future<Uint8List?> pick(PhotoSource source) async {
-    final file = await _picker.pickImage(
-      source: source == PhotoSource.camera
-          ? ImageSource.camera
-          : ImageSource.gallery,
+  Future<List<Uint8List>> pickGallery() async {
+    final files = await _picker.pickMultiImage(
+      limit: 3,
       maxWidth: 2000,
       maxHeight: 2000,
+      requestFullMetadata: false,
     );
-    return file?.readAsBytes();
+    if (files.length != 3) return [];
+    return Future.wait(files.map((file) => file.readAsBytes()));
   }
 }

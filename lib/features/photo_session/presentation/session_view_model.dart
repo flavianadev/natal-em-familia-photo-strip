@@ -32,19 +32,36 @@ class SessionViewModel extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  Future<void> pick(int index, PhotoSource source) async {
-    if (_busy || index < 0 || index >= 3) return;
+  void acceptPhotos(List<Uint8List> photos) {
+    if (_busy || photos.length != 3 || photos.any((bytes) => bytes.isEmpty)) {
+      return;
+    }
+    for (var i = 0; i < 3; i++) {
+      _photos[i] = Photo(photos[i]);
+    }
+    _strip = null;
+    _error = null;
+    _notify();
+  }
+
+  Future<void> pickGallery() async {
+    if (_busy) return;
     _busy = true;
     _error = null;
     _notify();
     try {
-      final bytes = await _source.pick(source);
-      if (bytes != null && !_disposed) {
-        _photos[index] = Photo(bytes);
+      final photos = await _source.pickGallery();
+      if (_disposed) return;
+      if (photos.length == 3 && photos.every((bytes) => bytes.isNotEmpty)) {
+        for (var i = 0; i < 3; i++) {
+          _photos[i] = Photo(photos[i]);
+        }
         _strip = null;
+      } else if (photos.isEmpty) {
+        _error = 'Selecione três fotos para continuar.';
       }
     } catch (_) {
-      _error = 'Não foi possível abrir a foto. Tente novamente.';
+      _error = 'Não foi possível abrir as fotos. Tente novamente.';
     } finally {
       _busy = false;
       _notify();

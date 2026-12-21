@@ -1,12 +1,42 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/photo_source.dart';
 import '../domain/photo.dart';
+import 'camera_dialog.dart';
 import 'session_view_model.dart';
 
 class SessionView extends StatelessWidget {
   const SessionView({super.key, required this.model});
   final SessionViewModel model;
+
+  Future<void> _camera(BuildContext context) async {
+    final photos = await showCameraDialog(context);
+    if (photos != null) model.acceptPhotos(photos);
+  }
+
+  Future<void> _gallery(BuildContext context) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Abrir da galeria'),
+        content: const Text(
+          'Escolha três fotos no seletor do navegador. Você decide quais arquivos compartilhar com esta página.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              model.pickGallery();
+            },
+            child: const Text('Escolher três fotos'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _reset(BuildContext context) async {
     final confirmed = await showDialog<bool>(
@@ -53,7 +83,7 @@ class SessionView extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Escolha três fotos para montar uma faixa vertical.',
+                    'Tire três fotos seguidas ou escolha três imagens da galeria.',
                   ),
                   const SizedBox(height: 24),
                   if (model.busy) const LinearProgressIndicator(),
@@ -100,29 +130,39 @@ class SessionView extends StatelessWidget {
                       'Abra o PNG no aplicativo da impressora para imprimir.',
                     ),
                   ] else ...[
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final columns = constraints.maxWidth >= 600 ? 3 : 1;
-                        final width =
-                            (constraints.maxWidth - (columns - 1) * 12) /
-                            columns;
-                        return Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: [
-                            for (var i = 0; i < 3; i++)
-                              SizedBox(
-                                width: width,
-                                child: PhotoSlot(
-                                  index: i,
-                                  photo: model.photos[i],
-                                  busy: model.busy,
-                                  onPick: (source) => model.pick(i, source),
-                                ),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: model.busy ? null : () => _camera(context),
+                          icon: const Icon(Icons.camera_alt_outlined),
+                          label: const Text('Tirar fotos'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: model.busy
+                              ? null
+                              : () => _gallery(context),
+                          icon: const Icon(Icons.photo_library_outlined),
+                          label: const Text('Abrir da galeria'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var i = 0; i < 3; i++)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: PhotoPreview(
+                                index: i,
+                                photo: model.photos[i],
                               ),
-                          ],
-                        );
-                      },
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 20),
                     FilledButton.icon(
@@ -148,68 +188,31 @@ class SessionView extends StatelessWidget {
   );
 }
 
-class PhotoSlot extends StatelessWidget {
-  const PhotoSlot({
-    super.key,
-    required this.index,
-    required this.photo,
-    required this.busy,
-    required this.onPick,
-  });
+class PhotoPreview extends StatelessWidget {
+  const PhotoPreview({super.key, required this.index, required this.photo});
   final int index;
   final Photo? photo;
-  final bool busy;
-  final ValueChanged<PhotoSource> onPick;
 
   @override
-  Widget build(BuildContext context) => Card(
-    clipBehavior: Clip.antiAlias,
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: ColoredBox(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: photo == null
-                  ? const Center(
-                      child: Icon(Icons.add_a_photo_outlined, size: 36),
-                    )
-                  : Image.memory(
-                      photo!.bytes,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          const Center(child: Text('Imagem indisponível')),
-                    ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Foto ${index + 1}',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          PopupMenuButton<PhotoSource>(
-            enabled: !busy,
-            onSelected: onPick,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: PhotoSource.camera, child: Text('Câmera')),
-              PopupMenuItem(value: PhotoSource.gallery, child: Text('Galeria')),
-            ],
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(photo == null ? 'Adicionar foto' : 'Trocar foto'),
-                  const Icon(Icons.arrow_drop_down),
-                ],
-              ),
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      AspectRatio(
+        aspectRatio: 1,
+        child: ColoredBox(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          child: photo == null
+              ? const Center(child: Icon(Icons.add_a_photo_outlined))
+              : Image.memory(
+                  photo!.bytes,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) =>
+                      const Center(child: Text('Imagem indisponível')),
+                ),
+        ),
       ),
-    ),
+      const SizedBox(height: 4),
+      Text('Foto ${index + 1}', textAlign: TextAlign.center),
+    ],
   );
 }
