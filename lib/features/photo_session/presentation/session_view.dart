@@ -43,7 +43,7 @@ class SessionView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'PHOTO STRIP',
+                    'NATAL EM FAMÍLIA · PHOTO STRIP',
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                   const SizedBox(height: 12),

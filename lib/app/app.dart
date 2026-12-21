@@ -27,7 +27,7 @@ class _PhotoStripAppState extends State<PhotoStripApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Photo Strip',
+    title: 'Natal em Família Photo Strip',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff79563b)),
