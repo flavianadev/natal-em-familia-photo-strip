@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 
 import '../../photo_session/domain/photo.dart';
+import '../../photo_session/domain/square_photo_crop.dart';
 import '../domain/strip_composer.dart';
 import '../domain/strip_layout.dart';
 
@@ -21,17 +22,7 @@ class ImageStripComposer implements StripComposer {
     for (var i = 0; i < photos.length; i++) {
       final decoded = img.decodeImage(photos[i].bytes);
       if (decoded == null) throw const FormatException('Imagem inválida.');
-      final oriented = img.bakeOrientation(decoded);
-      final cropSize = oriented.width < oriented.height
-          ? oriented.width
-          : oriented.height;
-      final crop = img.copyCrop(
-        oriented,
-        x: (oriented.width - cropSize) ~/ 2,
-        y: (oriented.height - cropSize) ~/ 2,
-        width: cropSize,
-        height: cropSize,
-      );
+      final crop = SquarePhotoCrop.fromImage(decoded);
       final resized = img.copyResize(
         crop,
         width: size,

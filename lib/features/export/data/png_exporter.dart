@@ -1,9 +1,9 @@
-import 'dart:typed_data';
+import 'export_image.dart';
 
 abstract interface class PngExporter {
-  Future<PngExportResult> export(Uint8List bytes);
+  Future<PngExportResult> export(List<ExportImage> images);
 
-  void openImage(Uint8List bytes);
+  void openImage(ExportImage image);
 }
 
 enum PngExportResult { shared, downloadRequested, cancelled, previewRequired }

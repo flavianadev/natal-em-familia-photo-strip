@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/strip_decorator.dart';
 import '../domain/strip_layout.dart';
 import '../domain/strip_style.dart';
+import 'strip_side_motifs.dart';
 
 /// Renders the approved vector artwork and type directly into the export.
 class CanvasStripDecorator implements StripDecorator {
@@ -45,6 +46,10 @@ class CanvasStripDecorator implements StripDecorator {
       footer = await vg.loadPicture(SvgAssetLoader(style.footerAsset), null);
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder)..drawImage(image, Offset.zero, Paint());
+      StripSideMotifs(
+        style,
+        layout: layout,
+      ).paintOn(canvas, Size(width.toDouble(), height.toDouble()));
       // Artwork uses a 200-unit-wide coordinate system.
       final unit = width / 200;
       void artwork(PictureInfo art, double y) {

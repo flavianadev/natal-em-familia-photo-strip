@@ -1,16 +1,16 @@
 import 'dart:async';
 import 'dart:js_interop';
-import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
 import 'png_exporter.dart';
+import 'export_image.dart';
 
 class PngExporterWeb implements PngExporter {
-  static const _filename = 'natal-em-familia-photo-strip.png';
-
-  web.Blob _blob(Uint8List bytes) =>
-      web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: 'image/png'));
+  web.Blob _blob(ExportImage image) => web.Blob(
+    [image.bytes.toJS].toJS,
+    web.BlobPropertyBag(type: image.mimeType),
+  );
 
   bool get _isIos {
     final navigator = web.window.navigator;
@@ -26,13 +26,17 @@ class PngExporterWeb implements PngExporter {
   }
 
   @override
-  Future<PngExportResult> export(Uint8List bytes) async {
-    final file = web.File(
-      [_blob(bytes)].toJS,
-      _filename,
-      web.FilePropertyBag(type: 'image/png'),
-    );
-    final data = web.ShareData(files: [file].toJS);
+  Future<PngExportResult> export(List<ExportImage> images) async {
+    if (images.isEmpty) throw ArgumentError('Nenhuma imagem para salvar.');
+    final files = [
+      for (final image in images)
+        web.File(
+          [_blob(image)].toJS,
+          image.filename,
+          web.FilePropertyBag(type: image.mimeType),
+        ),
+    ];
+    final data = web.ShareData(files: files.toJS);
     var canShareFile = false;
     try {
       canShareFile = web.window.navigator.canShare(data);
@@ -51,13 +55,14 @@ class PngExporterWeb implements PngExporter {
         return PngExportResult.previewRequired;
       }
     }
-    if (_isIos) return PngExportResult.previewRequired;
+    if (_isIos || images.length > 1) return PngExportResult.previewRequired;
 
-    final blob = _blob(bytes);
+    final image = images.single;
+    final blob = _blob(image);
     final url = web.URL.createObjectURL(blob);
     final link = web.HTMLAnchorElement()
       ..href = url
-      ..download = _filename;
+      ..download = image.filename;
     web.document.body?.appendChild(link);
     link.click();
     link.remove();
@@ -66,8 +71,8 @@ class PngExporterWeb implements PngExporter {
   }
 
   @override
-  void openImage(Uint8List bytes) {
-    final url = web.URL.createObjectURL(_blob(bytes));
+  void openImage(ExportImage image) {
+    final url = web.URL.createObjectURL(_blob(image));
     final link = web.HTMLAnchorElement()
       ..href = url
       ..target = '_blank'

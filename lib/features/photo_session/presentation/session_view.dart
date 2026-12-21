@@ -44,8 +44,10 @@ class SessionView extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Iniciar nova sessão?'),
-        content: const Text('As fotos desta sessão serão descartadas.'),
+        title: const Text('Limpar tudo?'),
+        content: const Text(
+          'As fotos e a faixa desta sessão serão descartadas.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -53,7 +55,7 @@ class SessionView extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Descartar'),
+            child: const Text('Limpar tudo'),
           ),
         ],
       ),
@@ -71,6 +73,11 @@ class SessionView extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 920),
             child: SingleChildScrollView(
+              key: ValueKey(
+                model.strip != null
+                    ? 'result'
+                    : model.choosingStyle ? 'style' : 'photos',
+              ),
               padding: const EdgeInsets.all(24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,16 +85,30 @@ class SessionView extends StatelessWidget {
                   const SessionHeader(),
                   const SizedBox(height: 24),
                   SessionSectionHeading(
-                    number: model.strip == null ? '01' : '03',
+                    number: model.strip != null
+                        ? '03'
+                        : model.choosingStyle
+                        ? '02'
+                        : '01',
                     title: model.strip == null
-                        ? 'Suas fotos'
+                        ? model.choosingStyle
+                              ? 'Estilo de Natal'
+                              : 'Suas fotos'
                         : 'Sua faixa pronta',
                     icon: model.strip == null
-                        ? Icons.photo_camera
+                        ? model.choosingStyle
+                              ? Icons.palette
+                              : Icons.photo_camera
                         : Icons.auto_awesome,
                   ),
                   const SizedBox(height: 8),
-                  if (model.strip == null)
+                  if (model.photos.any((photo) => photo != null))
+                    TextButton.icon(
+                      onPressed: model.busy ? null : () => _reset(context),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Limpar tudo'),
+                    ),
+                  if (model.strip == null && !model.choosingStyle)
                     const Text(
                       'Tire três fotos seguidas ou escolha três imagens da galeria.',
                     ),
@@ -124,9 +145,16 @@ class SessionView extends StatelessWidget {
                       runSpacing: 8,
                       children: [
                         FilledButton.icon(
-                          onPressed: model.busy ? null : model.export,
+                          onPressed: model.busy
+                              ? null
+                              : () => model.export(includePhotos: true),
                           icon: const Icon(Icons.ios_share),
-                          label: const Text('Salvar PNG'),
+                          label: const Text('Salvar faixa e fotos'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: model.busy ? null : model.export,
+                          icon: const Icon(Icons.download_outlined),
+                          label: const Text('Salvar só a faixa'),
                         ),
                         OutlinedButton.icon(
                           onPressed: model.busy ? null : model.edit,
@@ -137,7 +165,7 @@ class SessionView extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     const Text(
-                      'No iPhone, toque em Salvar PNG e escolha Salvar Imagem no menu de compartilhamento. Depois, abra a imagem no app da impressora.',
+                      'No iPhone, escolha Salvar Imagens no menu de compartilhamento para enviar a faixa e as três fotos ao app Fotos.',
                     ),
                     if (model.exportMessage case final message?)
                       Padding(
@@ -148,10 +176,58 @@ class SessionView extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: model.busy ? null : model.openImage,
-                      icon: const Icon(Icons.open_in_new),
-                      label: const Text('Abrir imagem'),
+                    ExpansionTile(
+                      title: const Text('Salvar imagens individualmente'),
+                      children: [
+                        for (var i = -1; i < 3; i++)
+                          ListTile(
+                            title: Text(i < 0 ? 'Faixa' : 'Foto ${i + 1}'),
+                            trailing: Wrap(
+                              children: [
+                                IconButton(
+                                  tooltip: 'Salvar',
+                                  onPressed: model.busy
+                                      ? null
+                                      : () => model.export(
+                                          photoIndex: i < 0 ? null : i,
+                                        ),
+                                  icon: const Icon(Icons.ios_share),
+                                ),
+                                IconButton(
+                                  tooltip: 'Abrir imagem',
+                                  onPressed: model.busy
+                                      ? null
+                                      : () => model.openImage(i < 0 ? null : i),
+                                  icon: const Icon(Icons.open_in_new),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ] else if (model.choosingStyle) ...[
+                    const Text('Escolha a moldura para suas três fotos.'),
+                    const SizedBox(height: 16),
+                    StripStylePicker(
+                      selected: model.style,
+                      onSelected: model.busy ? null : model.selectStyle,
+                    ),
+                    const SizedBox(height: 20),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: model.canCompose ? model.compose : null,
+                          icon: const Icon(Icons.view_agenda_outlined),
+                          label: const Text('Montar faixa'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: model.busy ? null : model.backToPhotos,
+                          icon: const Icon(Icons.edit_outlined),
+                          label: const Text('Voltar às fotos'),
+                        ),
+                      ],
                     ),
                   ] else ...[
                     Wrap(
@@ -188,31 +264,11 @@ class SessionView extends StatelessWidget {
                           ),
                       ],
                     ),
-                    if (model.photos.every((photo) => photo != null)) ...[
-                      const SizedBox(height: 24),
-                      const SessionSectionHeading(
-                        number: '02',
-                        title: 'Estilo de Natal',
-                        icon: Icons.palette,
-                      ),
-                      const SizedBox(height: 12),
-                      StripStylePicker(
-                        selected: model.style,
-                        onSelected: model.busy ? null : model.selectStyle,
-                      ),
-                    ],
                     const SizedBox(height: 20),
                     FilledButton.icon(
-                      onPressed: model.canCompose ? model.compose : null,
-                      icon: const Icon(Icons.view_agenda_outlined),
-                      label: const Text('Montar faixa'),
-                    ),
-                  ],
-                  if (model.photos.any((photo) => photo != null)) ...[
-                    const SizedBox(height: 14),
-                    TextButton(
-                      onPressed: model.busy ? null : () => _reset(context),
-                      child: const Text('Nova sessão'),
+                      onPressed: model.canCompose ? model.chooseStyle : null,
+                      icon: const Icon(Icons.palette_outlined),
+                      label: const Text('Escolher modelo'),
                     ),
                   ],
                 ],

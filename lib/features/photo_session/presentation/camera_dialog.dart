@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/front_camera.dart';
+import '../data/page_hide_listener.dart';
 import 'camera_error.dart';
 
 class CameraDialog extends StatefulWidget {
@@ -19,17 +20,31 @@ class _CameraDialogState extends State<CameraDialog> {
   final List<Uint8List> _photos = [];
   bool _loading = false;
   bool _taking = false;
+  int _cameraAttempt = 0;
   String? _error;
+  late final void Function() _removePageListener;
+
+  @override
+  void initState() {
+    super.initState();
+    _removePageListener = listenForPageHide(() {
+      unawaited(_closeCamera());
+      if (mounted) setState(() {});
+    });
+  }
 
   Future<void> _start() async {
     if (_loading) return;
+    final attempt = ++_cameraAttempt;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
+      await CameraRelease.wait();
+      if (!mounted || attempt != _cameraAttempt || _controller != null) return;
       final cameras = await availableCameras();
-      if (!mounted) return;
+      if (!mounted || attempt != _cameraAttempt) return;
       if (cameras.isEmpty) {
         setState(() => _error = cameraErrorMessage('notFound'));
         return;
@@ -53,29 +68,30 @@ class _CameraDialogState extends State<CameraDialog> {
       if (mounted) {
         setState(() => _error = cameraErrorMessage(error.code));
       }
-      await _releaseFailedController();
+      await _closeCamera();
     } catch (_) {
       if (mounted) {
         setState(() => _error = cameraErrorMessage('unknown'));
       }
-      await _releaseFailedController();
+      await _closeCamera();
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _releaseFailedController() async {
-    if (!mounted) return;
+  Future<void> _closeCamera() async {
+    _cameraAttempt++;
     final controller = _controller;
     _controller = null;
     if (controller != null) {
-      try {
-        await controller.dispose();
-      } catch (_) {
-        // Initialization may have failed before a platform camera existed.
-      }
+      await CameraRelease.release(controller);
     }
-    if (mounted) setState(() {});
+  }
+
+  Future<void> _cancel() async {
+    setState(() => _taking = true);
+    await _closeCamera();
+    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _capture() async {
@@ -92,8 +108,18 @@ class _CameraDialogState extends State<CameraDialog> {
     });
     try {
       final file = await controller.takePicture();
+      // Keep the original for saving. The print composer uses the centered square.
       final bytes = await file.readAsBytes();
-      if (mounted) setState(() => _photos.add(bytes));
+      if (!mounted) return;
+      _photos.add(bytes);
+      if (_photos.length == 3) {
+        await _closeCamera();
+        if (mounted) {
+          Navigator.of(context).pop<List<Uint8List>>(List.of(_photos));
+        }
+        return;
+      }
+      setState(() {});
     } catch (_) {
       if (mounted) {
         setState(
@@ -107,8 +133,8 @@ class _CameraDialogState extends State<CameraDialog> {
 
   @override
   void dispose() {
-    final controller = _controller;
-    if (controller != null) unawaited(controller.dispose());
+    _removePageListener();
+    unawaited(_closeCamera());
     super.dispose();
   }
 
@@ -125,8 +151,27 @@ class _CameraDialogState extends State<CameraDialog> {
           children: [
             if (ready)
               AspectRatio(
-                aspectRatio: _controller!.value.aspectRatio,
-                child: ClipRect(child: CameraPreview(_controller!)),
+                aspectRatio: 1,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      CameraPreview(_controller!),
+                      IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: const Color(0xfff4cd8d),
+                              width: 2,
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               )
             else
               const Text(
@@ -162,7 +207,7 @@ class _CameraDialogState extends State<CameraDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: _taking ? null : () => Navigator.of(context).pop(),
+          onPressed: _taking || _loading ? null : _cancel,
           child: const Text('Cancelar'),
         ),
         if (!ready)
@@ -182,12 +227,6 @@ class _CameraDialogState extends State<CameraDialog> {
             FilledButton(
               onPressed: _taking ? null : _capture,
               child: const Text('Tirar foto'),
-            )
-          else
-            FilledButton(
-              onPressed: () =>
-                  Navigator.of(context).pop<List<Uint8List>>(_photos),
-              child: const Text('Usar estas fotos'),
             ),
         ],
       ],

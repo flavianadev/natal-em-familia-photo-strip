@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../export/data/png_exporter.dart';
+import '../../export/data/export_image.dart';
 import '../../photo_strip/domain/strip_composer.dart';
 import '../../photo_strip/domain/strip_decorator.dart';
 import '../../photo_strip/domain/strip_layout.dart';
@@ -25,6 +26,7 @@ class SessionViewModel extends ChangeNotifier {
   String? _error;
   String? _exportMessage;
   bool _busy = false;
+  bool _choosingStyle = false;
   bool _disposed = false;
   StripStyle _style = StripStyle.holly;
 
@@ -33,6 +35,7 @@ class SessionViewModel extends ChangeNotifier {
   String? get error => _error;
   String? get exportMessage => _exportMessage;
   bool get busy => _busy;
+  bool get choosingStyle => _choosingStyle;
   StripStyle get style => _style;
   bool get canCompose => _photos.every((photo) => photo != null) && !_busy;
 
@@ -48,6 +51,21 @@ class SessionViewModel extends ChangeNotifier {
     _notify();
   }
 
+  void chooseStyle() {
+    if (!canCompose) return;
+    _choosingStyle = true;
+    _notify();
+  }
+
+  void backToPhotos() {
+    if (_busy) return;
+    _choosingStyle = false;
+    _strip = null;
+    _error = null;
+    _exportMessage = null;
+    _notify();
+  }
+
   void acceptPhotos(List<Uint8List> photos) {
     if (_busy || photos.length != 3 || photos.any((bytes) => bytes.isEmpty)) {
       return;
@@ -57,6 +75,7 @@ class SessionViewModel extends ChangeNotifier {
     }
     _strip = null;
     _error = null;
+    _choosingStyle = true;
     _notify();
   }
 
@@ -73,6 +92,7 @@ class SessionViewModel extends ChangeNotifier {
           _photos[i] = Photo(photos[i]);
         }
         _strip = null;
+        _choosingStyle = true;
       } else if (photos.isEmpty) {
         _error = 'Selecione três fotos para continuar.';
       }
@@ -102,20 +122,33 @@ class SessionViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> export() async {
+  ExportImage get _stripImage =>
+      ExportImage(_strip!, 'natal-em-familia-photo-strip.png', 'image/png');
+
+  ExportImage _photoImage(int index) =>
+      ExportImage.photo(_photos[index]!.bytes, index);
+
+  Future<void> export({bool includePhotos = false, int? photoIndex}) async {
     if (_strip == null || _busy) return;
     _busy = true;
     _error = null;
     _exportMessage = null;
     _notify();
     try {
-      final result = await _exporter.export(_strip!);
+      final images = photoIndex != null
+          ? [_photoImage(photoIndex)]
+          : [
+              _stripImage,
+              if (includePhotos)
+                for (var i = 0; i < 3; i++) _photoImage(i),
+            ];
+      final result = await _exporter.export(images);
       _exportMessage = switch (result) {
-        PngExportResult.shared => 'Compartilhamento encerrado. Se escolheu Salvar Imagem, confira o app Fotos.',
+        PngExportResult.shared => 'No menu do iPhone, escolha Salvar Imagem ou Salvar Imagens. Confira depois no app Fotos.',
         PngExportResult.downloadRequested =>
           'Download solicitado. Confira os downloads do navegador.',
         PngExportResult.cancelled => 'Compartilhamento cancelado.',
-        PngExportResult.previewRequired => 'Abra a imagem abaixo e mantenha o dedo sobre ela para salvar em Fotos.',
+        PngExportResult.previewRequired => 'O navegador não abriu o compartilhamento. Use as opções individuais abaixo para abrir e salvar cada imagem.',
       };
     } catch (_) {
       _error = 'Não foi possível salvar a imagem. Tente abrir a imagem abaixo.';
@@ -125,10 +158,12 @@ class SessionViewModel extends ChangeNotifier {
     }
   }
 
-  void openImage() {
+  void openImage([int? photoIndex]) {
     if (_strip == null || _busy) return;
     try {
-      _exporter.openImage(_strip!);
+      _exporter.openImage(
+        photoIndex == null ? _stripImage : _photoImage(photoIndex),
+      );
       _exportMessage = 'Imagem solicitada em outra aba. No iPhone, toque e segure a imagem para salvar em Fotos.';
       _error = null;
     } catch (_) {
@@ -142,6 +177,7 @@ class SessionViewModel extends ChangeNotifier {
     _strip = null;
     _error = null;
     _exportMessage = null;
+    _choosingStyle = false;
     _notify();
   }
 
@@ -151,6 +187,8 @@ class SessionViewModel extends ChangeNotifier {
     _strip = null;
     _error = null;
     _exportMessage = null;
+    _choosingStyle = false;
+    _style = StripStyle.holly;
     _notify();
   }
 

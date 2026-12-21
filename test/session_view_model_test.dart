@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_strip/features/export/data/png_exporter.dart';
+import 'package:photo_strip/features/export/data/export_image.dart';
 import 'package:photo_strip/features/photo_session/data/photo_source.dart';
 import 'package:photo_strip/features/photo_session/domain/photo.dart';
 import 'package:photo_strip/features/photo_session/presentation/session_view_model.dart';
@@ -26,12 +27,16 @@ class FakeComposer implements StripComposer {
 class FakeExporter implements PngExporter {
   PngExportResult result = PngExportResult.downloadRequested;
   bool opened = false;
+  List<ExportImage> images = [];
 
   @override
-  Future<PngExportResult> export(Uint8List bytes) async => result;
+  Future<PngExportResult> export(List<ExportImage> images) async {
+    this.images = images;
+    return result;
+  }
 
   @override
-  void openImage(Uint8List bytes) => opened = true;
+  void openImage(ExportImage image) => opened = true;
 }
 
 class FakeDecorator implements StripDecorator {
@@ -53,6 +58,7 @@ void main() {
   late FakeSource source;
   late SessionViewModel model;
   late FakeDecorator decorator;
+  late FakeExporter exporter;
 
   List<Uint8List> photos() => [
     Uint8List.fromList([1]),
@@ -63,11 +69,12 @@ void main() {
   setUp(() {
     source = FakeSource();
     decorator = FakeDecorator();
+    exporter = FakeExporter();
     model = SessionViewModel(
       photos: source,
       composer: FakeComposer(),
       decorator: decorator,
-      exporter: FakeExporter(),
+      exporter: exporter,
     );
   });
 
@@ -78,6 +85,34 @@ void main() {
     expect(model.canCompose, isFalse);
     model.acceptPhotos(photos());
     expect(model.canCompose, isTrue);
+  });
+
+  test('opens model selection after capture and clears the session', () {
+    model.acceptPhotos(photos());
+    expect(model.choosingStyle, isTrue);
+    model.backToPhotos();
+    expect(model.choosingStyle, isFalse);
+    model.chooseStyle();
+    expect(model.choosingStyle, isTrue);
+    model.reset();
+    expect(model.choosingStyle, isFalse);
+    expect(model.photos, everyElement(isNull));
+  });
+
+  test('shares the strip and all three original photos', () async {
+    model.acceptPhotos([
+      for (var i = 0; i < 3; i++) Uint8List.fromList([0xff, 0xd8, 0xff, i]),
+    ]);
+    await model.compose();
+    await model.export(includePhotos: true);
+    expect(exporter.images.map((image) => image.filename), [
+      'natal-em-familia-photo-strip.png',
+      'foto-1.jpg',
+      'foto-2.jpg',
+      'foto-3.jpg',
+    ]);
+    await model.export(photoIndex: 1);
+    expect(exporter.images.single.filename, 'foto-2.jpg');
   });
 
   test('gallery replaces the session only with three photos', () async {
