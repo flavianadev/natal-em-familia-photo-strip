@@ -2,6 +2,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../photo_strip/domain/strip_style.dart';
+import '../../photo_strip/data/strip_side_motifs.dart';
 
 class StripStylePicker extends StatelessWidget {
   const StripStylePicker({
@@ -86,13 +87,6 @@ class _LayoutCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                ExcludeSemantics(
-                  child: SvgPicture.asset(
-                    style.headerAsset,
-                    width: 160,
-                    height: 32,
-                  ),
-                ),
                 const SizedBox(height: 4),
                 Text(
                   style.caption,
@@ -104,13 +98,9 @@ class _LayoutCard extends StatelessWidget {
                   ),
                   textAlign: TextAlign.center,
                 ),
-                ExcludeSemantics(
-                  child: SvgPicture.asset(
-                    style.footerAsset,
-                    width: 160,
-                    height: 38.4,
-                  ),
-                ),
+                const SizedBox(height: 8),
+                ExcludeSemantics(child: _StripDiagram(style: style)),
+                const SizedBox(height: 4),
                 Text(
                   style.footer,
                   style: const TextStyle(
@@ -127,4 +117,53 @@ class _LayoutCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A photo-free diagram of the printed layout, including its side motifs.
+class _StripDiagram extends StatelessWidget {
+  const _StripDiagram({required this.style});
+  final StripStyle style;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 88,
+    child: AspectRatio(
+      aspectRatio: 50 / 154,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final mm = constraints.maxWidth / 50;
+          return Stack(
+            children: [
+              const Positioned.fill(child: ColoredBox(color: Colors.white)),
+              for (var i = 0; i < 3; i++)
+                Positioned(
+                  left: 5 * mm,
+                  top: (16 + 43 * i) * mm,
+                  width: 40 * mm,
+                  height: 40 * mm,
+                  child: const ColoredBox(color: Color(0xffe6e5df)),
+                ),
+              Positioned(
+                left: 0,
+                top: 0,
+                width: 50 * mm,
+                height: 13 * mm,
+                child: SvgPicture.asset(style.headerAsset, fit: BoxFit.fill),
+              ),
+              Positioned(
+                left: 0,
+                top: 142 * mm,
+                width: 50 * mm,
+                height: 12 * mm,
+                child: SvgPicture.asset(style.footerAsset, fit: BoxFit.fill),
+              ),
+              Positioned.fill(
+                child: CustomPaint(painter: StripSideMotifs(style)),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 }
