@@ -23,6 +23,7 @@ class SessionViewModel extends ChangeNotifier {
   final _photos = List<Photo?>.filled(3, null);
   Uint8List? _strip;
   String? _error;
+  String? _exportMessage;
   bool _busy = false;
   bool _disposed = false;
   StripStyle _style = StripStyle.holly;
@@ -30,6 +31,7 @@ class SessionViewModel extends ChangeNotifier {
   List<Photo?> get photos => List.unmodifiable(_photos);
   Uint8List? get strip => _strip;
   String? get error => _error;
+  String? get exportMessage => _exportMessage;
   bool get busy => _busy;
   StripStyle get style => _style;
   bool get canCompose => _photos.every((photo) => photo != null) && !_busy;
@@ -104,21 +106,42 @@ class SessionViewModel extends ChangeNotifier {
     if (_strip == null || _busy) return;
     _busy = true;
     _error = null;
+    _exportMessage = null;
     _notify();
     try {
-      await _exporter.export(_strip!);
+      final result = await _exporter.export(_strip!);
+      _exportMessage = switch (result) {
+        PngExportResult.shared => 'Compartilhamento encerrado. Se escolheu Salvar Imagem, confira o app Fotos.',
+        PngExportResult.downloadRequested =>
+          'Download solicitado. Confira os downloads do navegador.',
+        PngExportResult.cancelled => 'Compartilhamento cancelado.',
+        PngExportResult.previewRequired => 'Abra a imagem abaixo e mantenha o dedo sobre ela para salvar em Fotos.',
+      };
     } catch (_) {
-      _error = 'Não foi possível baixar a imagem.';
+      _error = 'Não foi possível salvar a imagem. Tente abrir a imagem abaixo.';
     } finally {
       _busy = false;
       _notify();
     }
   }
 
+  void openImage() {
+    if (_strip == null || _busy) return;
+    try {
+      _exporter.openImage(_strip!);
+      _exportMessage = 'Imagem solicitada em outra aba. No iPhone, toque e segure a imagem para salvar em Fotos.';
+      _error = null;
+    } catch (_) {
+      _error = 'Não foi possível abrir a imagem. Tente novamente no Safari.';
+    }
+    _notify();
+  }
+
   void edit() {
     if (_busy) return;
     _strip = null;
     _error = null;
+    _exportMessage = null;
     _notify();
   }
 
@@ -127,6 +150,7 @@ class SessionViewModel extends ChangeNotifier {
     _photos.fillRange(0, 3, null);
     _strip = null;
     _error = null;
+    _exportMessage = null;
     _notify();
   }
 

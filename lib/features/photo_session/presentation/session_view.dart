@@ -125,18 +125,33 @@ class SessionView extends StatelessWidget {
                       children: [
                         FilledButton.icon(
                           onPressed: model.busy ? null : model.export,
-                          icon: const Icon(Icons.download),
-                          label: const Text('Baixar PNG'),
+                          icon: const Icon(Icons.ios_share),
+                          label: const Text('Salvar PNG'),
                         ),
-                        OutlinedButton(
+                        OutlinedButton.icon(
                           onPressed: model.busy ? null : model.edit,
-                          child: const Text('Editar fotos'),
+                          icon: const Icon(Icons.edit_outlined),
+                          label: const Text('Editar fotos'),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     const Text(
-                      'Abra o PNG no aplicativo da impressora para imprimir.',
+                      'No iPhone, toque em Salvar PNG e escolha Salvar Imagem no menu de compartilhamento. Depois, abra a imagem no app da impressora.',
+                    ),
+                    if (model.exportMessage case final message?)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(message),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: model.busy ? null : model.openImage,
+                      icon: const Icon(Icons.open_in_new),
+                      label: const Text('Abrir imagem'),
                     ),
                   ] else ...[
                     Wrap(
