@@ -1,4 +1,4 @@
-﻿# Photo Strip
+# Natal em Família Photo Strip
 
 Aplicativo Flutter Web para montar uma faixa vertical de três fotos e baixar um PNG para impressão no aplicativo da mini impressora MARCAMI.
 
