@@ -24,8 +24,14 @@ class FakeComposer implements StripComposer {
 }
 
 class FakeExporter implements PngExporter {
+  PngExportResult result = PngExportResult.downloadRequested;
+  bool opened = false;
+
   @override
-  Future<void> export(Uint8List bytes) async {}
+  Future<PngExportResult> export(Uint8List bytes) async => result;
+
+  @override
+  void openImage(Uint8List bytes) => opened = true;
 }
 
 class FakeDecorator implements StripDecorator {
@@ -92,6 +98,17 @@ void main() {
     expect(model.strip, isNotNull);
     model.acceptPhotos(photos());
     expect(model.strip, isNull);
+  });
+
+  test('reports export outcomes and offers an image fallback', () async {
+    model.acceptPhotos(photos());
+    await model.compose();
+    await model.export();
+    expect(model.exportMessage, contains('Download solicitado'));
+    model.openImage();
+    expect(model.exportMessage, contains('outra aba'));
+    model.edit();
+    expect(model.exportMessage, isNull);
   });
 
   test('recomposes with the selected Christmas layout', () async {
