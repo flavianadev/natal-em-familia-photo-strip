@@ -42,7 +42,9 @@ class ImageStripComposer implements StripComposer {
         canvas,
         resized,
         dstX: layout.side * scale,
-        dstY: (layout.end + i * (layout.photoSize + layout.gap)) * scale,
+        dstY:
+            (layout.end + layout.header + i * (layout.photoSize + layout.gap)) *
+            scale,
       );
     }
     return Uint8List.fromList(img.encodePng(canvas));

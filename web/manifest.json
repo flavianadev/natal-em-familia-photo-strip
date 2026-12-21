@@ -1,11 +1,11 @@
 {
-    "name": "photo_strip",
-    "short_name": "photo_strip",
+    "name": "Natal em Família Photo Strip",
+    "short_name": "Natal em Família",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#f7f2e9",
+    "theme_color": "#23634f",
+    "description": "Crie uma faixa de fotos natalina para imprimir.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

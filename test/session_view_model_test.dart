@@ -6,7 +6,9 @@ import 'package:photo_strip/features/photo_session/data/photo_source.dart';
 import 'package:photo_strip/features/photo_session/domain/photo.dart';
 import 'package:photo_strip/features/photo_session/presentation/session_view_model.dart';
 import 'package:photo_strip/features/photo_strip/domain/strip_composer.dart';
+import 'package:photo_strip/features/photo_strip/domain/strip_decorator.dart';
 import 'package:photo_strip/features/photo_strip/domain/strip_layout.dart';
+import 'package:photo_strip/features/photo_strip/domain/strip_style.dart';
 
 class FakeSource implements PhotoSourceService {
   List<Uint8List> result = [];
@@ -26,9 +28,25 @@ class FakeExporter implements PngExporter {
   Future<void> export(Uint8List bytes) async {}
 }
 
+class FakeDecorator implements StripDecorator {
+  StripStyle? lastStyle;
+  StripLayout? lastLayout;
+  @override
+  Future<Uint8List> decorate(
+    Uint8List strip,
+    StripLayout layout,
+    StripStyle style,
+  ) async {
+    lastStyle = style;
+    lastLayout = layout;
+    return strip;
+  }
+}
+
 void main() {
   late FakeSource source;
   late SessionViewModel model;
+  late FakeDecorator decorator;
 
   List<Uint8List> photos() => [
     Uint8List.fromList([1]),
@@ -38,9 +56,11 @@ void main() {
 
   setUp(() {
     source = FakeSource();
+    decorator = FakeDecorator();
     model = SessionViewModel(
       photos: source,
       composer: FakeComposer(),
+      decorator: decorator,
       exporter: FakeExporter(),
     );
   });
@@ -72,5 +92,18 @@ void main() {
     expect(model.strip, isNotNull);
     model.acceptPhotos(photos());
     expect(model.strip, isNull);
+  });
+
+  test('recomposes with the selected Christmas layout', () async {
+    model.acceptPhotos(photos());
+    model.selectStyle(StripStyle.sky);
+    await model.compose();
+    expect(decorator.lastStyle, StripStyle.sky);
+    expect(decorator.lastLayout!.length, 154);
+    expect(model.strip, isNotNull);
+    model.selectStyle(StripStyle.forest);
+    expect(model.strip, isNull);
+    await model.compose();
+    expect(decorator.lastStyle, StripStyle.forest);
   });
 }

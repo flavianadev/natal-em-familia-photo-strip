@@ -10,6 +10,7 @@ dependencies:
   camera: ^0.12.2
   flutter:
     sdk: flutter
+  flutter_svg: ^2.6.0
   image: ^4.13.1
   image_picker: ^1.2.4
   material_ui: ^1.1.0
@@ -22,3 +23,21 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/art/
+    - assets/brand/
+    - assets/fonts/MountainsOfChristmas-LICENSE.txt
+    - assets/fonts/BerkshireSwash-OFL.txt
+    - assets/fonts/CinzelDecorative-OFL.txt
+  fonts:
+    - family: MountainsOfChristmas
+      fonts:
+        - asset: assets/fonts/MountainsofChristmas-Bold.ttf
+          weight: 700
+    - family: BerkshireSwash
+      fonts:
+        - asset: assets/fonts/BerkshireSwash-Regular.ttf
+    - family: CinzelDecorative
+      fonts:
+        - asset: assets/fonts/CinzelDecorative-Bold.ttf
+          weight: 700
